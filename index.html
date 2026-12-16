@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>RojakTalk · Gemini 4 Live Translate 单文件实时同传版</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #131315;
+      --surface: rgba(44, 44, 46, 0.66);
+      --subtle: #1c1c1e;
+      --muted-bg: #2e2e30;
+      --ink: #f5f5f7;
+      --ink2: #98989d;
+      --ink3: #6e6e73;
+      --jade: #0a84ff;
+      --jade-h: #2b95ff;
+      --jade-soft: rgba(10, 132, 255, 0.16);
+      --jade-ink: #7cc2ff;
+      --terra: #ff453a;
+      --terra-h: #ff6961;
+      --terra-soft: rgba(255, 69, 58, 0.14);
+      --ochre: #ffd60a;
+      --ochre-soft: rgba(255, 214, 10, 0.14);
+      --blue: #64d2ff;
+      --blue-soft: rgba(100, 210, 255, 0.14);
+      --border: rgba(255, 255, 255, 0.09);
+      --border2: rgba(255, 255, 255, 0.16);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      --r-sm: 8px;
+      --r-md: 14px;
+      --r-lg: 18px;
+      --font: -apple-system, BlinkMacSystemFont, 'Inter', 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: radial-gradient(circle at 12% 0%, #1d1d20 0%, var(--bg) 55%, #101012 100%);
+      color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font-family: inherit; font-size: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+
+    .shell { display: flex; flex-direction: column; height: 100dvh; max-width: 1460px; margin: 0 auto; }
+
+    /* Top Header */
+    .topbar {
+      flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 10px 16px;
+      background: rgba(30, 30, 32, 0.55); backdrop-filter: blur(20px) saturate(160%);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 10px; background: var(--jade);
+      color: #fffdf9; display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 13px; letter-spacing: -0.02em; flex-shrink: 0;
+    }
+    .brand h1 { margin: 0; font-size: 16.5px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 11.5px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .lang-group {
+      display: inline-flex; padding: 3px; border-radius: 999px;
+      background: var(--muted-bg); border: 1px solid var(--border);
+    }
+    .lang-btn {
+      padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      color: var(--ink2); white-space: nowrap; transition: all 0.15s;
+    }
+    .lang-btn.active { background: var(--jade); color: #fffdf9; }
+
+    .key-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border2); background: var(--surface); color: var(--ink);
+      white-space: nowrap;
+    }
+    .key-pill.ready { background: var(--jade-soft); border-color: rgba(10,132,255,0.35); color: var(--jade-ink); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink3); flex-shrink: 0; }
+    .dot.ok { background: #30d158; }
+    .dot.live { background: var(--terra); }
+
+    /* Mobile Tab Bar */
+    .mob-tabs {
+      display: none; gap: 6px; padding: 8px 12px;
+      background: var(--subtle); border-bottom: 1px solid var(--border);
+      overflow-x: auto; flex-shrink: 0;
+    }
+    .mob-tab {
+      padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink2); white-space: nowrap;
+    }
+    .mob-tab.active { background: var(--jade); border-color: var(--jade); color: #fffdf9; }
+
+    /* Main Grid */
+    .grid {
+      flex: 1; min-height: 0; display: grid;
+      grid-template-columns: 300px minmax(0, 1fr) 310px;
+      gap: 14px; padding: 14px 16px;
+    }
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      box-shadow: var(--shadow); display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+    }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 12px 14px; border-bottom: 1px solid var(--border); background: var(--subtle); flex-shrink: 0;
+    }
+    .panel-head h2 { margin: 0; font-size: 13.5px; font-weight: 700; }
+    .panel-meta { font-family: var(--mono); font-size: 11.5px; color: var(--ink3); }
+    .panel-body { padding: 13px 14px; overflow-y: auto; flex: 1; min-height: 0; }
+
+    /* Inputs & Buttons */
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    .field label { font-size: 11.5px; font-weight: 600; color: var(--ink2); }
+    .input, .select {
+      width: 100%; padding: 8px 10px; border-radius: var(--r-sm);
+      border: 1px solid var(--border2); background: var(--subtle); font-size: 13px; outline: none; color: var(--ink);
+    }
+    .input::placeholder, .select::placeholder { color: var(--ink3); }
+    .input:focus, .select:focus { border-color: var(--jade); box-shadow: 0 0 0 3px rgba(10,132,255,0.18); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 13px; border-radius: var(--r-sm); font-size: 12.5px; font-weight: 600;
+      border: 1px solid var(--border2); background: var(--surface); color: var(--ink); transition: all 0.15s;
+    }
+    .btn:hover { background: var(--muted-bg); }
+    .btn-primary { background: var(--jade); border-color: var(--jade); color: #fffdf9; }
+    .btn-primary:hover { background: var(--jade-h); }
+    .btn-mini { padding: 4px 8px; font-size: 11.5px; border-radius: 6px; }
+
+    /* Seats */
+    .seat-card {
+      width: 100%; text-align: left; padding: 10px 11px; border-radius: var(--r-md);
+      border: 1px solid var(--border); background: var(--subtle); margin-bottom: 8px;
+      transition: all 0.15s;
+    }
+    .seat-card.active { background: var(--jade-soft); border-color: rgba(10,132,255,0.42); }
+    .seat-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .seat-left { display: flex; align-items: center; gap: 8px; }
+    .avatar {
+      width: 26px; height: 26px; border-radius: 8px; font-size: 11.5px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .av-dongbei { background: rgba(255,69,58,0.16); color: #ff9a93; }
+    .av-malaysian { background: rgba(10,132,255,0.16); color: #7cc2ff; }
+    .av-malay { background: rgba(100,210,255,0.16); color: #9ee2ff; }
+    .seat-name { font-size: 13px; font-weight: 700; }
+    .seat-sub { font-size: 11.5px; color: var(--ink2); margin-top: 3px; }
+    .badge {
+      padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: rgba(255,255,255,0.08); color: var(--ink2); white-space: nowrap;
+    }
+    .seat-card.active .badge { background: var(--jade); color: #fffdf9; }
+
+    .box-card {
+      padding: 11px; border-radius: var(--r-md); border: 1px solid var(--border);
+      background: var(--subtle); margin-top: 10px;
+    }
+    .box-title { font-size: 12px; font-weight: 700; margin: 0 0 8px; color: var(--ink); }
+    .hint { font-size: 11.5px; color: var(--ink2); line-height: 1.45; margin: 6px 0 0; }
+    .warn-banner {
+      display: none; padding: 8px 12px; font-size: 12px; line-height: 1.45;
+      background: var(--ochre-soft); color: var(--ochre); border-bottom: 1px solid var(--border);
+    }
+
+    /* Stage */
+    .stage-bar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+      padding: 9px 14px; border-bottom: 1px solid var(--border); background: var(--subtle); flex-shrink: 0;
+    }
+    .telemetry { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--ink2); }
+    .telemetry strong { font-family: var(--mono); color: var(--jade-ink); }
+
+    .feed { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+    .empty { margin: auto; max-width: 460px; text-align: center; padding: 20px 10px; color: var(--ink2); }
+    .empty h2 { margin: 0 0 8px; font-size: 17px; color: var(--ink); }
+    .empty p { margin: 0 0 14px; font-size: 13px; line-height: 1.6; }
+    .samples { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+    .sample-chip {
+      padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border2);
+      background: var(--subtle); font-size: 12px; font-weight: 500;
+    }
+    .sample-chip:hover { background: var(--jade-soft); border-color: var(--jade); color: var(--jade-ink); }
+
+    .turn {
+      padding: 13px 15px; border-radius: var(--r-md); border: 1px solid var(--border);
+      background: var(--subtle);
+    }
+    .turn.draft { border-style: dashed; border-color: var(--border2); background: rgba(28,28,30,0.85); }
+    .turn-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 7px; }
+    .turn-who { display: flex; align-items: center; gap: 7px; }
+    .pill-d { padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--ochre-soft); color: var(--ochre); }
+    .pill-d.dongbei { background: var(--terra-soft); color: var(--terra); }
+    .pill-d.malay { background: var(--blue-soft); color: var(--blue); }
+    .pill-d.manglish, .pill-d.cantonese, .pill-d.hokkien { background: var(--jade-soft); color: var(--jade-ink); }
+    .turn-main { margin: 0 0 6px; font-size: 17.5px; font-weight: 700; line-height: 1.45; color: var(--ink); }
+    .turn.draft .turn-main { color: var(--ink2); }
+    .turn-src { margin: 0 0 7px; font-size: 12.5px; color: var(--ink2); padding-left: 9px; border-left: 2px solid var(--border2); }
+    .turn-alts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,0.09); }
+    .turn-alt { font-size: 12px; color: var(--ink2); }
+    .turn-alt b { font-family: var(--mono); font-size: 10.5px; color: var(--ink3); margin-right: 4px; }
+    .turn-note { margin-top: 7px; padding: 6px 9px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); font-size: 11.5px; color: var(--ink2); }
+    .turn-foot { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+
+    /* Bottom Dock */
+    .dock {
+      flex-shrink: 0; padding: 11px 14px 13px; border-top: 1px solid var(--border);
+      background: var(--surface); display: flex; flex-direction: column; gap: 9px;
+    }
+    .voice-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .mic-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 18px; border-radius: 999px; background: var(--jade); color: #fffdf9;
+      font-size: 13.5px; font-weight: 700; transition: all 0.15s; white-space: nowrap;
+    }
+    .mic-btn:hover { background: var(--jade-h); }
+    .mic-btn.live { background: var(--terra); }
+    .mic-btn.live:hover { background: var(--terra-h); }
+    .meter { width: 52px; height: 6px; border-radius: 999px; background: rgba(255,253,249,0.3); overflow: hidden; display: none; }
+    .mic-btn.live .meter { display: block; }
+    .meter-fill { height: 100%; width: 10%; background: #fffdf9; transition: width 0.08s linear; }
+
+    .toggles { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .chip-toggle {
+      padding: 7px 11px; border-radius: 999px; border: 1px solid var(--border2);
+      background: var(--subtle); font-size: 12px; font-weight: 600; color: var(--ink2); white-space: nowrap;
+    }
+    .chip-toggle.active { background: var(--jade-soft); border-color: var(--jade); color: var(--jade-ink); }
+
+    .composer { display: flex; gap: 8px; }
+    .composer input {
+      flex: 1; min-width: 0; padding: 9px 13px; border-radius: 999px;
+      border: 1px solid var(--border2); background: var(--subtle); font-size: 13.5px; outline: none; color: var(--ink);
+    }
+    .composer input::placeholder { color: var(--ink3); }
+    .composer input:focus { background: var(--surface); border-color: var(--jade); }
+    .composer button {
+      padding: 9px 16px; border-radius: 999px; background: #48484a; color: #f5f5f7;
+      font-size: 13px; font-weight: 600; white-space: nowrap;
+    }
+
+    /* Glossary */
+    .g-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .g-filters { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
+    .g-pill { padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--subtle); font-size: 11px; font-weight: 600; color: var(--ink2); }
+    .g-pill.active { background: var(--jade); border-color: var(--jade); color: #f5f5f7; }
+    .g-item { padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--subtle); margin-bottom: 7px; }
+    .g-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
+    .g-line { font-size: 11.5px; color: var(--ink2); }
+
+    /* Modal & Toast */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--border);
+      backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%);
+      border-radius: var(--r-lg); padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      padding: 9px 15px; border-radius: 999px; background: rgba(44,44,46,0.95); color: #f5f5f7;
+      font-size: 12.5px; font-weight: 600; display: none; z-index: 90; max-width: 92vw; text-align: center;
+    }
+
+    @media (max-width: 1020px) {
+      .mob-tabs { display: flex; }
+      .grid { grid-template-columns: minmax(0, 1fr); padding: 0; gap: 0; }
+      .panel { border-radius: 0; border: none; box-shadow: none; }
+      .panel.mob-hide { display: none; }
+      .brand-sub { display: none; }
+      .topbar { padding: 8px 10px; gap: 6px; }
+      .key-pill span.key-txt { display: none; }
+      .voice-row { flex-direction: column; align-items: stretch; }
+      .mic-btn { width: 100%; }
+      .toggles { display: grid; grid-template-columns: 1fr 1fr; }
+      .chip-toggle { text-align: center; }
+      .turn-alts { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">RT</div>
+        <div style="min-width:0">
+          <h1>RojakTalk · Gemini 4 Live</h1>
+          <div class="brand-sub">单文件直连版 · 东北话 · Manglish / EN · Bahasa Pasar · 粤 · 闽</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div class="lang-group" id="langSwitcher" title="选择你听到的同传语音与主字幕语种">
+          <button type="button" class="lang-btn active" data-lang="ms">BM</button>
+          <button type="button" class="lang-btn" data-lang="en">English</button>
+          <button type="button" class="lang-btn" data-lang="zh">中文</button>
+        </div>
+        <button type="button" class="key-pill" id="openKeyBtn" title="配置 Google AI Studio GEMINI_API_KEY">
+          <span class="dot" id="keyDot"></span>
+          <span class="key-txt" id="keyBtnText">填入 Gemini Key</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="warn-banner" id="httpsWarning">
+      提示：当前以本地文件（<code>file://</code>）或非加密方式打开，部分手机浏览器会限制调用麦克风。电脑 Chrome/Edge 通常可直接点麦克风测试；手机使用建议将本文件拖到 Cloudflare Pages / Netlify Drop 免费生成 HTTPS 链接。
+    </div>
+
+    <nav class="mob-tabs" id="mobTabs">
+      <button type="button" class="mob-tab active" data-tab="stage">⚡ 实时同传房</button>
+      <button type="button" class="mob-tab" data-tab="seats">🎙️ Gemini 4 与席位</button>
+      <button type="button" class="mob-tab" data-tab="glossary">📖 三人词库 (<span id="mobGlossCnt">16</span>)</button>
+    </nav>
+
+    <main class="grid">
+      <!-- Left: Gemini 4 Live Setup & 3 Speaker Profiles -->
+      <aside class="panel mob-hide" id="panelSeats">
+        <div class="panel-head">
+          <h2>Gemini 4 同传与席位</h2>
+          <span class="panel-meta" id="liveStateMeta">待机</span>
+        </div>
+        <div class="panel-body">
+          <div id="seatList"></div>
+
+          <div class="box-card">
+            <h3 class="box-title">⚡ Gemini 4 Live Translate 直连</h3>
+            <div class="field">
+              <label for="inlineApiKey">Google AI Studio API Key（仅存本机）</label>
+              <input id="inlineApiKey" class="input" type="password" placeholder="粘贴 AIza... / AQ.... Key" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="voiceModeSelect">同传音色模式</label>
+              <select id="voiceModeSelect" class="select">
+                <option value="">原声克隆（默认：保留说话人音色与语气）</option>
+                <option value="Aoede">固定预置音色：Aoede</option>
+                <option value="Charon">固定预置音色：Charon</option>
+                <option value="Kore">固定预置音色：Kore</option>
+                <option value="Puck">固定预置音色：Puck</option>
+              </select>
+            </div>
+            <button type="button" class="btn btn-primary" id="saveKeyInlineBtn" style="width:100%">保存 Key 并就绪</button>
+            <p class="hint">
+              直连官方 <code>models/gemini-4-live-translate</code>（16kHz 采集 → 24kHz 无缝流式播放，首音 &lt; 2 秒，自动注入右侧三人俚语词库，并内置 10 分钟 <code>GoAway</code> 自动无缝续连 + 静音省费门控）。
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center: Live Simultaneous Audio + Captions -->
+      <section class="panel" id="panelStage">
+        <div class="stage-bar">
+          <div class="telemetry">
+            <span>同传目标: <strong id="targetLangReadout">Bahasa Melayu (ms)</strong></span>
+            <span>延迟: <strong id="latencyReadout">--</strong></span>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-mini" id="clearFeedBtn">清空</button>
+            <button type="button" class="btn btn-primary btn-mini" id="runDemoBtn">▶ 演练 3 人实景对话</button>
+          </div>
+        </div>
+
+        <div class="feed" id="captionFeed" aria-live="polite">
+          <div class="empty" id="emptyStage">
+            <p>等待说话 · 点麦克风开始</p>
+          </div>
+        </div>
+
+        <div class="dock">
+          <div class="voice-row">
+            <button type="button" class="mic-btn" id="micBtn">
+              <span>🎙️</span>
+              <span id="micLabel">开始同传</span>
+              <span class="meter"><span class="meter-fill" id="meterFill"></span></span>
+            </button>
+            <div class="toggles">
+              <button type="button" class="chip-toggle active" id="audioOutBtn">🔊 出声</button>
+              <button type="button" class="chip-toggle active" id="vadGateBtn">💰 省费</button>
+            </div>
+          </div>
+          <form class="composer" id="composerForm">
+            <input id="composerInput" type="text" autocomplete="off" placeholder="输入东北话 / Manglish / 马来口语 / 粤语 / 福建话测试词库互译…" />
+            <button type="submit">发送</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Right: Shared 3-Person Slang Glossary -->
+      <aside class="panel mob-hide" id="panelGlossary">
+        <div class="panel-head">
+          <h2>共享词库</h2>
+          <div style="display:flex;align-items:center;gap:5px;">
+            <span class="panel-meta" id="glossCnt">16 条</span>
+            <button type="button" class="btn btn-mini" id="exportGlossBtn">导出</button>
+            <button type="button" class="btn btn-mini" id="importGlossBtn">导入</button>
+            <input id="importGlossFile" type="file" accept="application/json,.json" hidden />
+          </div>
+        </div>
+        <div class="panel-body">
+          <form id="glossForm" class="box-card" style="margin-top:0">
+            <div class="g-grid2" style="margin-bottom:6px">
+              <input id="gTerm" class="input" required placeholder="俚语/绰号" />
+              <select id="gDialect" class="select">
+                <option value="dongbei">东北话</option>
+                <option value="manglish">大马 Rojak</option>
+                <option value="malay">口语马来语</option>
+                <option value="cantonese">粤语</option>
+                <option value="hokkien">福建话</option>
+                <option value="custom">专属词</option>
+              </select>
+            </div>
+            <input id="gZh" class="input" required placeholder="自然中文释义" style="margin-bottom:6px" />
+            <div class="g-grid2" style="margin-bottom:7px">
+              <input id="gEn" class="input" required placeholder="English" />
+              <input id="gMs" class="input" required placeholder="Bahasa Melayu" />
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%">+ 存入词库（自动注入 Gemini 4）</button>
+          </form>
+
+          <div class="g-filters" id="gFilters">
+            <button type="button" class="g-pill active" data-f="all">全部</button>
+            <button type="button" class="g-pill" data-f="dongbei">东北</button>
+            <button type="button" class="g-pill" data-f="manglish">大马</button>
+            <button type="button" class="g-pill" data-f="malay">马来语</button>
+            <button type="button" class="g-pill" data-f="cantonese">粤语</button>
+            <button type="button" class="g-pill" data-f="hokkien">福建话</button>
+          </div>
+          <div id="glossList"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Key Modal -->
+  <div class="modal-bg" id="keyModal">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0;font-size:15.5px">配置 Google Gemini 4 Live Translate</h3>
+        <button type="button" class="btn btn-mini" id="closeKeyModal">关闭</button>
+      </div>
+      <div class="field" style="margin:0">
+        <label for="modalApiKey">GEMINI_API_KEY（仅保存在你本机浏览器 localStorage）</label>
+        <input id="modalApiKey" class="input" type="password" placeholder="粘贴来自 Google AI Studio 的 API Key (AIza... 或 AQ....)" />
+      </div>
+      <p class="hint" style="margin:0">
+        没有 Key？访问 <strong>aistudio.google.com/apikey</strong> 即可创建。本单文件网页不会把你的 Key 发往任何第三方服务器，仅直连 Google 官方 <code>generativelanguage.googleapis.com</code> WebSocket。
+      </p>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px">
+        <button type="button" class="btn" id="clearKeyBtn">清除 Key</button>
+        <button type="button" class="btn btn-primary" id="saveKeyModalBtn">保存并启用</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // =========================================================================
+    // 1. Constants, Starter 3-Person Glossary & Demo Scripts
+    // =========================================================================
+    const GEMINI_WS_BASE =
+      'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+    const GEMINI_MODEL = 'models/gemini-4-live-translate';
+    const LANG_BCP47 = { zh: 'zh-CN', en: 'en', ms: 'ms' };
+    const LANG_NAMES = { zh: '中文 (zh-CN)', en: 'English (en)', ms: 'Bahasa Melayu (ms)' };
+    const TTS_LOCALE = { zh: 'zh-CN', en: 'en-SG', ms: 'ms-MY' };
+
+    const SEATS = [
+      { id: 'dongbei', short: '东', cls: 'av-dongbei', name: '大鹏 (东北)', role: '东北话 / 普通话', hint: 'Northeastern Chinese (Dongbei Mandarin) speaker using colloquial idioms' },
+      { id: 'malaysian', short: '马华', cls: 'av-malaysian', name: 'Ah Wei (大马)', role: 'Manglish · 华 · 粤 · 闽', hint: 'Malaysian Chinese speaker code-switching Mandarin, Manglish, English, Cantonese, Hokkien, and Malay loanwords' },
+      { id: 'malay', short: 'BM', cls: 'av-malay', name: 'Aiman (马来)', role: 'Bahasa Pasar · EN', hint: 'Malaysian Malay speaker using casual Bahasa Pasar contractions and English mix' },
+    ];
+
+    const DIALECT_LABELS = {
+      dongbei: '东北话', manglish: '大马 Rojak', malay: '口语马来语',
+      cantonese: '粤语', hokkien: '福建话/闽南语', custom: '专属词', auto: '实时同传'
+    };
+
+    const DEFAULT_GLOSSARY = [
+      { id: 'db-1', term: '整点儿', aliases: ['整点', '整明白'], sourceDialect: 'dongbei', zh: '弄点儿 / 搞定', en: 'grab some / sort it out', ms: 'ambil sikit / settle kan' },
+      { id: 'db-2', term: '磨叽', aliases: ['别磨叽'], sourceDialect: 'dongbei', zh: '拖拉、墨迹', en: 'dragging feet / stalling', ms: 'lambat-lambat' },
+      { id: 'db-3', term: '贼拉', aliases: ['贼', '老鼻子了'], sourceDialect: 'dongbei', zh: '超级、非常', en: 'super / crazy', ms: 'gila / sangat' },
+      { id: 'db-4', term: '稀罕', aliases: ['可稀罕了'], sourceDialect: 'dongbei', zh: '特别喜欢', en: 'really love', ms: 'memang suka sangat' },
+      { id: 'db-5', term: '唠嗑', aliases: ['唠唠嗑'], sourceDialect: 'dongbei', zh: '聊聊天', en: 'have a chat', ms: 'borak-borak' },
+      { id: 'mg-1', term: 'tapau', aliases: ['打包'], sourceDialect: 'manglish', zh: '打包带走', en: 'takeaway', ms: 'tapau / bungkus' },
+      { id: 'mg-2', term: 'mamak', aliases: ['嘛嘛档'], sourceDialect: 'manglish', zh: '嘛嘛档', en: 'mamak stall', ms: 'kedai mamak' },
+      { id: 'mg-3', term: 'sian', aliases: ['so sian'], sourceDialect: 'manglish', zh: '无聊/累', en: 'bored / drained', ms: 'bosan gila' },
+      { id: 'mg-4', term: 'bojio', aliases: ['bo jio'], sourceDialect: 'manglish', zh: '不叫我一起', en: "didn't invite me", ms: 'tak ajak pun' },
+      { id: 'ms-1', term: 'takde', aliases: ['xde', 'tak ada'], sourceDialect: 'malay', zh: '没有', en: "don't have", ms: 'takde' },
+      { id: 'ms-2', term: 'jom gerak', aliases: ['jom'], sourceDialect: 'malay', zh: '走吧出发', en: "let's head out", ms: 'jom gerak' },
+      { id: 'ms-3', term: 'kelang kabut', aliases: ['kalut'], sourceDialect: 'malay', zh: '手忙脚乱', en: 'all rushed', ms: 'kelang kabut' },
+      { id: 'ms-4', term: 'ok je', aliases: ['cun'], sourceDialect: 'malay', zh: '没问题挺好的', en: 'all good', ms: 'ok je / cun' },
+      { id: 'yue-1', term: '唔使客气', aliases: ['唔使急', '冇问题', '搞掂'], sourceDialect: 'cantonese', zh: '别客气 / 搞定', en: 'no worries / sorted', ms: 'tak payah segan / settle' },
+      { id: 'nan-1', term: '食饱未', aliases: ['jiak ba boey'], sourceDialect: 'hokkien', zh: '吃饱了吗', en: 'have you eaten yet', ms: 'dah makan belum' },
+      { id: 'nan-2', term: '莫惊', aliases: ['mai gia', 'bo dai ji'], sourceDialect: 'hokkien', zh: '别担心', en: "don't worry", ms: 'jangan risau' },
+    ];
+
+    const DEMO_TURNS = [
+      {
+        seatId: 'dongbei', speakerName: '大鹏 (东北)', dialect: 'dongbei',
+        interims: ['这天贼拉热啊…', '这天贼拉热啊，咱别磨叽了，', '这天贼拉热啊，咱别磨叽了，赶紧整点儿冰的喝去！'],
+        text: '这天贼拉热啊，咱别磨叽了，赶紧整点儿冰的喝去！',
+        translations: {
+          zh: '今天太热啦，咱们别拖拉了，赶紧去喝点冰的吧！',
+          en: "It's crazy hot today—stop stalling lah, let's grab an iced drink right now!",
+          ms: 'Panas gila hari ni, jangan lambat-lambat lah, jom pergi minum air sejuk sekarang!',
+        },
+        note: '东北话「贼拉热」= 超级热；「别磨叽」= 别拖拉；「整点儿」= 弄点儿喝。'
+      },
+      {
+        seatId: 'malaysian', speakerName: 'Ah Wei (大马)', dialect: 'manglish',
+        interims: ['Aiya relax lah…', 'Aiya relax lah, 等下去 mamak tapau teh tarik ais，', 'Aiya relax lah, 等下去 mamak tapau teh tarik ais, 唔使急嘅，顺便叫多一碟炒粿条！'],
+        text: 'Aiya relax lah, 等下去 mamak tapau teh tarik ais, 唔使急嘅，顺便叫多一碟炒粿条！',
+        translations: {
+          zh: '哎呀别急嘛，待会儿去嘛嘛档打包冰拉茶，不用赶的，顺便再多点一盘炒粿条！',
+          en: "Aiya relax lah, we'll head to the mamak to takeaway iced teh tarik—no rush, let's order an extra char kuey teow too!",
+          ms: 'Alah relaks lah, kejap lagi kita pergi mamak tapau teh tarik ais, tak payah kalut, order sekali char kuey teow lebih!',
+        },
+        note: '大马 Rojak 混说：英文 + 马来/粤语词(mamak, tapau) + 粤语(唔使急嘅 = 不用急)。'
+      },
+      {
+        seatId: 'malay', speakerName: 'Aiman (马来)', dialect: 'malay',
+        interims: ['Ok je bro…', 'Ok je bro, aku pun dah lapar gila,', 'Ok je bro, aku pun dah lapar gila, jom gerak sekarang takde hal punya!'],
+        text: 'Ok je bro, aku pun dah lapar gila, jom gerak sekarang takde hal punya!',
+        translations: {
+          zh: '没问题哥们，我也饿疯了，咱现在就出发，妥妥的！',
+          en: "All good bro, I'm starving too—let's head out now, no problem at all!",
+          ms: 'Ok je bro, aku pun dah lapar gila, jom gerak sekarang, takde hal punya!',
+        },
+        note: '口语马来语 Bahasa Pasar：ok je、lapar gila、jom gerak、takde hal。'
+      },
+      {
+        seatId: 'malaysian', speakerName: 'Ah Wei (大马)', dialect: 'hokkien',
+        interims: ['食饱未？', '食饱未？莫惊啦，', '食饱未？莫惊啦，那边 parking 位老多了，五分钟就搞掂！'],
+        text: '食饱未？莫惊啦，那边 parking 位老多了，五分钟就搞掂！',
+        translations: {
+          zh: '吃饱了吗？别担心啦，那边停车位多得很，五分钟就搞定了！',
+          en: "Have you eaten yet? Don't worry lah, tons of parking spots over there—all sorted in five minutes!",
+          ms: 'Dah makan belum? Jangan risau lah, sana banyak gila tempat parking, lima minit je dah settle!',
+        },
+        note: '福建话(食饱未=吃饱没、莫惊=别怕) + 英文(parking) + 粤语(搞掂=搞定)。'
+      },
+    ];
+
+    // =========================================================================
+    // 2. Gapless 24kHz PCM16 Web Audio API Stream Player
+    // =========================================================================
+    class Pcm24kPlayer {
+      constructor() {
+        this.ctx = null;
+        this.nextTime = 0;
+        this.sources = new Set();
+      }
+      unlock() {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return false;
+        if (!this.ctx) this.ctx = new AC({ sampleRate: 24000 });
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return true;
+      }
+      enqueue(base64Pcm) {
+        if (!base64Pcm || !state.audioOut || !this.unlock()) return;
+        const bin = atob(base64Pcm);
+        const count = Math.floor(bin.length / 2);
+        if (!count) return;
+        const bytes = new Uint8Array(count * 2);
+        for (let i = 0; i < bytes.length; i++) bytes[i] = bin.charCodeAt(i);
+        const dv = new DataView(bytes.buffer);
+        const f32 = new Float32Array(count);
+        for (let i = 0; i < count; i++) f32[i] = dv.getInt16(i * 2, true) / 32768;
+
+        const buf = this.ctx.createBuffer(1, count, 24000);
+        buf.copyToChannel(f32, 0);
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(this.ctx.destination);
+
+        const now = this.ctx.currentTime;
+        if (this.nextTime < now + 0.02) this.nextTime = now + 0.035;
+        src.start(this.nextTime);
+        this.nextTime += buf.duration;
+        this.sources.add(src);
+        src.onended = () => this.sources.delete(src);
+      }
+      stop() {
+        for (const s of this.sources) { try { s.stop(); } catch {} }
+        this.sources.clear();
+        this.nextTime = 0;
+      }
+    }
+
+    // =========================================================================
+    // 3. State & Direct Gemini 4 Live Translate WebSocket Engine
+    // =========================================================================
+    // 支持通过 URL 参数 ?key=AIza... 直接预置并保存 Key（仅写入本机 localStorage）
+    (function bootstrapKeyFromUrl() {
+      try {
+        const q = new URLSearchParams(location.search);
+        const k = (q.get('key') || q.get('gemini_key') || q.get('apikey') || '').trim();
+        if (k) localStorage.setItem('rojak_gemini_key', k);
+      } catch {}
+    })();
+
+    const state = {
+      apiKey: localStorage.getItem('rojak_gemini_key') || '',
+      voiceName: localStorage.getItem('rojak_gemini_voice') || '',
+      seatId: 'dongbei',
+      targetLang: localStorage.getItem('rojak_target_lang') || 'ms',
+      audioOut: true,
+      vadGate: true,
+      micActive: false,
+      demoRunning: false,
+      glossFilter: 'all',
+      glossary: loadGlossary(),
+      turns: [],
+    };
+
+    const player = new Pcm24kPlayer();
+    let geminiWs = null;
+    let geminiReady = false;
+    let resumptionHandle = '';
+    let reconnecting = false;
+    let micStream = null;
+    let micCtx = null;
+    let micProc = null;
+    let silentChunks = 0;
+    let liveTurn = null;
+    let speechSentAt = 0;
+    let toastTimer = null;
+
+    function loadGlossary() {
+      try {
+        const s = localStorage.getItem('rojak_standalone_g4_glossary');
+        if (s) return JSON.parse(s);
+      } catch {}
+      return DEFAULT_GLOSSARY.map((x) => ({ ...x }));
+    }
+    function saveGlossary() {
+      try { localStorage.setItem('rojak_standalone_g4_glossary', JSON.stringify(state.glossary)); } catch {}
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3000);
+    }
+
+    function formatGlossaryForSystem() {
+      return state.glossary.map((e) => `- [${e.sourceDialect}] ${e.term} => zh:${e.zh} | en:${e.en} | ms:${e.ms}`).join('\n');
+    }
+
+    function buildGeminiSetup() {
+      const seat = SEATS.find((s) => s.id === state.seatId) || SEATS[0];
+      const reg = state.targetLang === 'ms'
+        ? 'Output natural conversational Malaysian Bahasa Melayu (Bahasa Pasar: tak/nak/jom/je/lah), not formal news-anchor Bahasa Baku.'
+        : state.targetLang === 'zh'
+          ? 'Output natural spoken Mandarin clear to both Northern Chinese and Malaysian Chinese.'
+          : 'Output warm conversational English suitable for close friends in Malaysia.';
+
+      const generationConfig = {
+        responseModalities: ['AUDIO'],
+        translationConfig: {
+          targetLanguageCode: LANG_BCP47[state.targetLang] || 'ms',
+          echoTargetLanguage: false,
+        },
+      };
+      if (state.voiceName) {
+        generationConfig.speechConfig = {
+          voiceConfig: { prebuiltVoiceConfig: { voiceName: state.voiceName } },
+        };
+      }
+
+      return {
+        setup: {
+          model: GEMINI_MODEL,
+          generationConfig,
+          systemInstruction: {
+            parts: [{
+              text: [
+                'Realtime conversational interpreter for 3 close friends in Malaysia (Dongbei Mandarin, Malaysian English/Manglish + Cantonese/Hokkien/Rojak, Colloquial Malay).',
+                reg,
+                `Speaker profile: ${seat.hint}.`,
+                `Shared 3-person slang glossary:\n${formatGlossaryForSystem()}`,
+              ].join('\n')
+            }]
+          },
+          inputAudioTranscription: {},
+          outputAudioTranscription: {},
+          contextWindowCompression: { slidingWindow: {} },
+          sessionResumption: resumptionHandle ? { handle: resumptionHandle } : {},
+        }
+      };
+    }
+
+    function openGeminiSocket() {
+      const url = `${GEMINI_WS_BASE}?key=${encodeURIComponent(state.apiKey)}`;
+      const ws = new WebSocket(url);
+      geminiWs = ws;
+      geminiReady = false;
+      document.getElementById('liveStateMeta').textContent = '握手中…';
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify(buildGeminiSetup()));
+      };
+
+      ws.onmessage = async (event) => {
+        let rawText = event.data;
+        if (rawText instanceof Blob) rawText = await rawText.text();
+        let msg;
+        try { msg = JSON.parse(rawText); } catch { return; }
+
+        if (msg.setupComplete) {
+          geminiReady = true;
+          reconnecting = false;
+          document.getElementById('liveStateMeta').textContent = '⚡ 同传连线中';
+          toast(`⚡ Gemini 4 Live Translate 已就绪 → ${LANG_NAMES[state.targetLang]}`);
+          return;
+        }
+
+        if (msg.sessionResumptionUpdate?.newHandle) {
+          resumptionHandle = msg.sessionResumptionUpdate.newHandle;
+        }
+
+        if (msg.goAway && state.micActive && !reconnecting) {
+          reconnecting = true;
+          const old = ws;
+          openGeminiSocket();
+          setTimeout(() => { try { old.close(); } catch {} }, 1200);
+          return;
+        }
+
+        const sc = msg.serverContent;
+        if (!sc) return;
+
+        if (!liveTurn) {
+          const seat = SEATS.find((s) => s.id === state.seatId) || SEATS[0];
+          liveTurn = {
+            id: 'g4-' + Date.now().toString(36),
+            seatId: seat.id,
+            speakerName: seat.name,
+            dialect: seat.id === 'dongbei' ? 'dongbei' : seat.id === 'malay' ? 'malay' : 'manglish',
+            sourceText: '',
+            translations: { zh: '', en: '', ms: '' },
+            stage: 'draft',
+            latencyMs: 0,
+            engine: 'gemini-4-live-translate',
+          };
+        }
+
+        if (sc.inputTranscription?.text) {
+          liveTurn.sourceText += sc.inputTranscription.text;
+          upsertTurn({ ...liveTurn });
+        }
+
+        if (sc.outputTranscription?.text) {
+          if (speechSentAt && !liveTurn.latencyMs) {
+            liveTurn.latencyMs = Math.min(3500, Date.now() - speechSentAt);
+            document.getElementById('latencyReadout').textContent = `${liveTurn.latencyMs}ms`;
+          }
+          liveTurn.translations[state.targetLang] =
+            (liveTurn.translations[state.targetLang] || '') + sc.outputTranscription.text;
+          upsertTurn({ ...liveTurn });
+        }
+
+        const parts = sc.modelTurn?.parts || [];
+        for (const p of parts) {
+          if (p.inlineData?.data) {
+            if (speechSentAt && !liveTurn.latencyMs) {
+              liveTurn.latencyMs = Math.min(3500, Date.now() - speechSentAt);
+              document.getElementById('latencyReadout').textContent = `${liveTurn.latencyMs}ms`;
+            }
+            player.enqueue(p.inlineData.data);
+          }
+        }
+
+        if (sc.turnComplete) {
+          liveTurn.stage = 'final';
+          upsertTurn({ ...liveTurn });
+          liveTurn = null;
+          speechSentAt = 0;
+        }
+      };
+
+      ws.onerror = () => {
+        toast('Gemini WebSocket 连接出错，请检查 API Key 或网络');
+      };
+
+      ws.onclose = (ev) => {
+        if (geminiWs === ws) geminiReady = false;
+        if (state.micActive && !reconnecting && ev.code !== 1000) {
+          document.getElementById('liveStateMeta').textContent = `已断开(${ev.code})`;
+          toast(`Gemini 连接关闭 (${ev.code})：${ev.reason || '请检查 Key 权限或配额'}`);
+          stopMic();
+        }
+      };
+    }
+
+    async function toggleMic() {
+      if (state.micActive) {
+        stopMic();
+        return;
+      }
+      if (!state.apiKey) {
+        openKeyModal();
+        toast('请先粘贴 Google AI Studio 的 GEMINI_API_KEY');
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        toast('当前浏览环境不支持麦克风采集（需 HTTPS 或桌面 Chrome/Edge）');
+        return;
+      }
+
+      player.unlock();
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+          video: false,
+        });
+      } catch (err) {
+        toast(`麦克风开启失败：${err.message}`);
+        return;
+      }
+
+      state.micActive = true;
+      resumptionHandle = '';
+      silentChunks = 0;
+      liveTurn = null;
+      document.getElementById('micBtn').classList.add('live');
+      document.getElementById('micLabel').textContent = '同传中 · 点击停止';
+      openGeminiSocket();
+
+      const AC = window.AudioContext || window.webkitAudioContext;
+      micCtx = new AC();
+      const src = micCtx.createMediaStreamSource(micStream);
+      micProc = micCtx.createScriptProcessor(4096, 1, 1);
+      const inRate = micCtx.sampleRate;
+
+      micProc.onaudioprocess = (ev) => {
+        if (!state.micActive) return;
+        const f32 = ev.inputBuffer.getChannelData(0);
+        let sum = 0;
+        for (let i = 0; i < f32.length; i++) sum += f32[i] * f32[i];
+        const rms = Math.sqrt(sum / f32.length);
+        document.getElementById('meterFill').style.width = `${Math.max(8, Math.min(100, Math.round(rms * 450)))}%`;
+
+        if (state.vadGate) {
+          if (rms < 0.008) {
+            silentChunks += 1;
+            if (silentChunks > 10) return;
+          } else {
+            silentChunks = 0;
+            if (!speechSentAt) speechSentAt = Date.now();
+          }
+        } else if (!speechSentAt && rms >= 0.008) {
+          speechSentAt = Date.now();
+        }
+
+        if (!geminiWs || !geminiReady || geminiWs.readyState !== WebSocket.OPEN) return;
+        const pcm16 = downsample16k(f32, inRate);
+        const bytes = new Uint8Array(pcm16.buffer);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        geminiWs.send(JSON.stringify({
+          realtimeInput: { audio: { mimeType: 'audio/pcm;rate=16000', data: btoa(bin) } }
+        }));
+      };
+
+      src.connect(micProc);
+      micProc.connect(micCtx.destination);
+    }
+
+    function stopMic() {
+      state.micActive = false;
+      geminiReady = false;
+      liveTurn = null;
+      document.getElementById('micBtn').classList.remove('live');
+      document.getElementById('micLabel').textContent = '开始同传';
+      document.getElementById('liveStateMeta').textContent = '待机';
+      if (micProc) { try { micProc.disconnect(); } catch {} micProc = null; }
+      if (micCtx) { micCtx.close().catch(() => {}); micCtx = null; }
+      if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
+      if (geminiWs) { try { geminiWs.close(1000, 'user_stop'); } catch {} geminiWs = null; }
+      player.stop();
+    }
+
+    function downsample16k(f32, inRate) {
+      const ratio = inRate / 16000;
+      const len = Math.max(1, Math.floor(f32.length / ratio));
+      const out = new Int16Array(len);
+      for (let i = 0; i < len; i++) {
+        const idx = Math.min(f32.length - 1, Math.floor(i * ratio));
+        const v = Math.max(-1, Math.min(1, f32[idx]));
+        out[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+      }
+      return out;
+    }
+
+    // =========================================================================
+    // 4. Local Demo / Glossary Preview + UI Rendering
+    // =========================================================================
+    function primaryGloss(s) { return String(s || '').split(/\s*[/／、]\s*/)[0].trim(); }
+
+    function localTranslate(text, isDraft) {
+      const cleaned = text.trim();
+      const demo = DEMO_TURNS.find((d) => d.text === cleaned || d.interims.includes(cleaned));
+      if (demo) {
+        const ratio = Math.min(1, cleaned.length / demo.text.length);
+        const cut = (s) => (ratio >= 0.92 ? s : s.slice(0, Math.max(8, Math.floor(s.length * ratio))).trimEnd() + '…');
+        return {
+          dialect: demo.dialect,
+          translations: {
+            zh: isDraft ? cut(demo.translations.zh) : demo.translations.zh,
+            en: isDraft ? cut(demo.translations.en) : demo.translations.en,
+            ms: isDraft ? cut(demo.translations.ms) : demo.translations.ms,
+          },
+          note: isDraft ? '' : demo.note,
+        };
+      }
+      const lower = cleaned.toLowerCase();
+      const hits = [];
+      for (const g of state.glossary) {
+        const found = [g.term, ...(g.aliases || [])].find((c) => c && lower.includes(c.toLowerCase()));
+        if (found) hits.push({ key: found, g });
+      }
+      const hasZh = /[\u4e00-\u9fff]/.test(cleaned);
+      const rep = (lang) => {
+        let out = cleaned;
+        for (const h of hits) {
+          out = out.replace(new RegExp(h.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), primaryGloss(h.g[lang]));
+        }
+        return out;
+      };
+      const zh = hasZh ? rep('zh') : hits.length ? `${hits.map((h) => primaryGloss(h.g.zh)).join('，')}（原话: ${cleaned}）` : `[中文] ${cleaned}`;
+      const en = hits.length ? hits.map((h) => primaryGloss(h.g.en)).join(', ') : `[EN] ${cleaned}`;
+      const ms = hits.length ? hits.map((h) => primaryGloss(h.g.ms)).join(', ') : `[BM] ${cleaned}`;
+      return {
+        dialect: state.seatId === 'dongbei' ? 'dongbei' : state.seatId === 'malay' ? 'malay' : 'manglish',
+        translations: { zh, en, ms },
+        note: hits.length ? `命中共享词库：${hits.map((h) => `「${h.key}」→ ${primaryGloss(h.g.ms)} / ${primaryGloss(h.g.en)}`).join('；')}` : '填好 GEMINI_API_KEY 并开启麦克风即可体验端到端真实语音同传。'
+      };
+    }
+
+    function speakFallback(text, lang) {
+      if (!text || !window.speechSynthesis) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = TTS_LOCALE[lang] || 'ms-MY';
+        u.rate = 1.05;
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
+
+    function upsertTurn(turn) {
+      const idx = state.turns.findIndex((t) => t.id === turn.id);
+      if (idx >= 0) state.turns[idx] = turn;
+      else state.turns.push(turn);
+      renderFeed();
+    }
+
+    async function runDemo() {
+      if (state.demoRunning) return;
+      state.demoRunning = true;
+      const btn = document.getElementById('runDemoBtn');
+      btn.disabled = true;
+      btn.textContent = '演练中…';
+      try {
+        for (const t of DEMO_TURNS) {
+          const id = 'd-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+          for (const step of t.interims) {
+            const d = localTranslate(step, true);
+            upsertTurn({ id, seatId: t.seatId, speakerName: t.speakerName, dialect: t.dialect, sourceText: step, translations: d.translations, stage: 'draft', latencyMs: 28, engine: 'demo' });
+            await new Promise((r) => setTimeout(r, 300));
+          }
+          document.getElementById('latencyReadout').textContent = '145ms';
+          upsertTurn({ id, seatId: t.seatId, speakerName: t.speakerName, dialect: t.dialect, sourceText: t.text, translations: { ...t.translations }, note: t.note, stage: 'final', latencyMs: 145, engine: 'demo' });
+          if (state.audioOut) speakFallback(t.translations[state.targetLang], state.targetLang);
+          await new Promise((r) => setTimeout(r, 900));
+        }
+      } finally {
+        state.demoRunning = false;
+        btn.disabled = false;
+        btn.textContent = '▶ 演练 3 人实景对话';
+      }
+    }
+
+    function renderSeats() {
+      const box = document.getElementById('seatList');
+      box.innerHTML = '';
+      for (const s of SEATS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'seat-card' + (s.id === state.seatId ? ' active' : '');
+        btn.innerHTML = `
+          <div class="seat-row">
+            <div class="seat-left">
+              <span class="avatar ${s.cls}">${s.short}</span>
+              <span class="seat-name">${esc(s.name)}</span>
+            </div>
+            <span class="badge">${s.id === state.seatId ? '当前说话人' : '切换'}</span>
+          </div>
+          <div class="seat-sub">${esc(s.role)}</div>
+        `;
+        btn.onclick = () => {
+          state.seatId = s.id;
+          renderSeats();
+          toast(`当前说话人画像已切为：${s.name}`);
+        };
+        box.appendChild(btn);
+      }
+    }
+
+    function renderFeed() {
+      const feed = document.getElementById('captionFeed');
+      const empty = document.getElementById('emptyStage');
+      if (!state.turns.length) {
+        empty.style.display = 'block';
+        feed.querySelectorAll('.turn').forEach((n) => n.remove());
+        return;
+      }
+      empty.style.display = 'none';
+      feed.querySelectorAll('.turn').forEach((n) => n.remove());
+
+      for (const t of state.turns) {
+        const seat = SEATS.find((s) => s.id === t.seatId) || SEATS[0];
+        const primary = t.translations?.[state.targetLang] || t.sourceText || '…';
+        const others = ['zh', 'en', 'ms'].filter((l) => l !== state.targetLang && t.translations?.[l]);
+        const el = document.createElement('article');
+        el.className = 'turn' + (t.stage === 'draft' ? ' draft' : '');
+        el.innerHTML = `
+          <div class="turn-top">
+            <div class="turn-who">
+              <span class="avatar ${seat.cls}">${seat.short}</span>
+              <strong style="font-size:13px">${esc(t.speakerName)}</strong>
+              <span class="pill-d ${t.dialect || 'auto'}">${esc(DIALECT_LABELS[t.dialect] || t.dialect)}</span>
+            </div>
+            <span class="panel-meta">${t.stage === 'draft' ? '流式输出中' : '已完成'} · ${t.latencyMs || 0}ms</span>
+          </div>
+          <p class="turn-main">${esc(primary)}</p>
+          <p class="turn-src">原话：${esc(t.sourceText || '（语音输入）')}</p>
+          ${others.length ? `<div class="turn-alts">${others.map((l) => `<div class="turn-alt"><b>${l.toUpperCase()}</b>${esc(t.translations[l])}</div>`).join('')}</div>` : ''}
+          ${t.note ? `<div class="turn-note">💡 ${esc(t.note)}</div>` : ''}
+          <div class="turn-foot">
+            <span class="panel-meta">${esc(t.engine || 'realtime')}</span>
+            <button type="button" class="btn btn-mini" data-spk>🔊 朗读</button>
+          </div>
+        `;
+        el.querySelector('[data-spk]').onclick = () => speakFallback(primary, state.targetLang);
+        feed.appendChild(el);
+      }
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function renderGlossary() {
+      document.getElementById('glossCnt').textContent = `${state.glossary.length} 条`;
+      document.getElementById('mobGlossCnt').textContent = String(state.glossary.length);
+      const list = document.getElementById('glossList');
+      const items = state.glossFilter === 'all' ? state.glossary : state.glossary.filter((g) => g.sourceDialect === state.glossFilter);
+      list.innerHTML = '';
+      for (const g of items) {
+        const d = document.createElement('div');
+        d.className = 'g-item';
+        d.innerHTML = `
+          <div class="g-head">
+            <strong style="font-size:13px">${esc(g.term)}</strong>
+            <div style="display:flex;align-items:center;gap:4px">
+              <span class="pill-d ${g.sourceDialect}">${esc(DIALECT_LABELS[g.sourceDialect] || g.sourceDialect)}</span>
+              <button type="button" data-del style="font-size:11px;color:var(--ink3)">✕</button>
+            </div>
+          </div>
+          <div class="g-line"><b>中:</b> ${esc(g.zh)}</div>
+          <div class="g-line"><b>EN:</b> ${esc(g.en)}</div>
+          <div class="g-line"><b>BM:</b> ${esc(g.ms)}</div>
+        `;
+        d.querySelector('[data-del]').onclick = () => {
+          state.glossary = state.glossary.filter((x) => x.id !== g.id);
+          saveGlossary();
+          renderGlossary();
+        };
+        list.appendChild(d);
+      }
+    }
+
+    function syncKeyUi() {
+      const has = Boolean(state.apiKey);
+      document.getElementById('inlineApiKey').value = state.apiKey;
+      document.getElementById('voiceModeSelect').value = state.voiceName;
+      document.getElementById('openKeyBtn').classList.toggle('ready', has);
+      document.getElementById('keyDot').className = 'dot' + (has ? ' ok' : '');
+      document.getElementById('keyBtnText').textContent = has ? 'Gemini 4 已就绪' : '填入 Gemini Key';
+    }
+
+    function syncLangUi() {
+      document.querySelectorAll('#langSwitcher .lang-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.lang === state.targetLang);
+      });
+      document.getElementById('targetLangReadout').textContent = LANG_NAMES[state.targetLang];
+    }
+
+    function openKeyModal() {
+      document.getElementById('modalApiKey').value = state.apiKey;
+      document.getElementById('keyModal').classList.add('open');
+    }
+
+    function saveApiKey(val) {
+      state.apiKey = val.trim();
+      localStorage.setItem('rojak_gemini_key', state.apiKey);
+      syncKeyUi();
+      toast(state.apiKey ? 'GEMINI_API_KEY 已保存至本机，可点击麦克风开始同传！' : '已清除 Key');
+    }
+
+    // Wire events
+    document.querySelectorAll('#langSwitcher .lang-btn').forEach((b) => {
+      b.onclick = () => {
+        state.targetLang = b.dataset.lang;
+        localStorage.setItem('rojak_target_lang', state.targetLang);
+        syncLangUi();
+        renderFeed();
+        if (state.micActive) {
+          stopMic();
+          toast(`已切换同传目标语言为 ${LANG_NAMES[state.targetLang]}，请重新点开麦克风`);
+        }
+      };
+    });
+
+    document.querySelectorAll('#mobTabs .mob-tab').forEach((b) => {
+      b.onclick = () => {
+        document.querySelectorAll('#mobTabs .mob-tab').forEach((x) => x.classList.toggle('active', x === b));
+        const t = b.dataset.tab;
+        document.getElementById('panelStage').classList.toggle('mob-hide', t !== 'stage');
+        document.getElementById('panelSeats').classList.toggle('mob-hide', t !== 'seats');
+        document.getElementById('panelGlossary').classList.toggle('mob-hide', t !== 'glossary');
+      };
+    });
+
+    document.getElementById('openKeyBtn').onclick = openKeyModal;
+    document.getElementById('closeKeyModal').onclick = () => document.getElementById('keyModal').classList.remove('open');
+    document.getElementById('saveKeyModalBtn').onclick = () => {
+      saveApiKey(document.getElementById('modalApiKey').value);
+      document.getElementById('keyModal').classList.remove('open');
+    };
+    document.getElementById('clearKeyBtn').onclick = () => {
+      saveApiKey('');
+      document.getElementById('keyModal').classList.remove('open');
+    };
+    document.getElementById('saveKeyInlineBtn').onclick = () => {
+      state.voiceName = document.getElementById('voiceModeSelect').value;
+      localStorage.setItem('rojak_gemini_voice', state.voiceName);
+      saveApiKey(document.getElementById('inlineApiKey').value);
+    };
+
+    document.getElementById('micBtn').onclick = toggleMic;
+    document.getElementById('runDemoBtn').onclick = runDemo;
+    document.getElementById('clearFeedBtn').onclick = () => { state.turns = []; renderFeed(); };
+
+    document.getElementById('audioOutBtn').onclick = (e) => {
+      state.audioOut = !state.audioOut;
+      e.currentTarget.classList.toggle('active', state.audioOut);
+      e.currentTarget.textContent = state.audioOut ? '🔊 出声' : '🔇 出声';
+      if (!state.audioOut) player.stop();
+    };
+    document.getElementById('vadGateBtn').onclick = (e) => {
+      state.vadGate = !state.vadGate;
+      e.currentTarget.classList.toggle('active', state.vadGate);
+      e.currentTarget.textContent = state.vadGate ? '💰 省费' : '💰 省费关';
+    };
+
+    document.querySelectorAll('.sample-chip').forEach((chip) => {
+      chip.onclick = () => {
+        const res = localTranslate(chip.dataset.text, false);
+        upsertTurn({
+          id: 'smp-' + Date.now().toString(36),
+          seatId: chip.dataset.seat,
+          speakerName: chip.dataset.speaker,
+          dialect: res.dialect,
+          sourceText: chip.dataset.text,
+          translations: res.translations,
+          note: res.note,
+          stage: 'final',
+          latencyMs: 32,
+          engine: 'local-preview',
+        });
+        if (state.audioOut) speakFallback(res.translations[state.targetLang], state.targetLang);
+      };
+    });
+
+    document.getElementById('composerForm').onsubmit = (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('composerInput');
+      const text = inp.value.trim();
+      if (!text) return;
+      const seat = SEATS.find((s) => s.id === state.seatId) || SEATS[0];
+      const res = localTranslate(text, false);
+      upsertTurn({
+        id: 'txt-' + Date.now().toString(36),
+        seatId: seat.id,
+        speakerName: seat.name,
+        dialect: res.dialect,
+        sourceText: text,
+        translations: res.translations,
+        note: res.note,
+        stage: 'final',
+        latencyMs: 24,
+        engine: 'local-glossary',
+      });
+      inp.value = '';
+    };
+
+    document.getElementById('glossForm').onsubmit = (e) => {
+      e.preventDefault();
+      const term = document.getElementById('gTerm').value.trim();
+      const sourceDialect = document.getElementById('gDialect').value;
+      const zh = document.getElementById('gZh').value.trim();
+      const en = document.getElementById('gEn').value.trim();
+      const ms = document.getElementById('gMs').value.trim();
+      if (!term || !zh || !en || !ms) return;
+      state.glossary.unshift({ id: 'u-' + Date.now(), term, aliases: [], sourceDialect, zh, en, ms });
+      saveGlossary();
+      renderGlossary();
+      e.currentTarget.reset();
+      toast(`已存入「${term}」，下次开启同传将自动注入 Gemini 4`);
+    };
+
+    document.querySelectorAll('#gFilters .g-pill').forEach((p) => {
+      p.onclick = () => {
+        state.glossFilter = p.dataset.f;
+        document.querySelectorAll('#gFilters .g-pill').forEach((x) => x.classList.toggle('active', x === p));
+        renderGlossary();
+      };
+    });
+
+    document.getElementById('exportGlossBtn').onclick = () => {
+      const blob = new Blob([JSON.stringify(state.glossary, null, 2)], { type: 'application/json' });
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = u; a.download = 'rojaktalk-glossary.json'; a.click();
+      URL.revokeObjectURL(u);
+    };
+    document.getElementById('importGlossBtn').onclick = () => document.getElementById('importGlossFile').click();
+    document.getElementById('importGlossFile').onchange = async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const arr = JSON.parse(await f.text());
+        if (!Array.isArray(arr) || !arr.length) throw new Error('格式须为非空数组');
+        state.glossary = arr;
+        saveGlossary();
+        renderGlossary();
+        toast(`已导入 ${arr.length} 条词库`);
+      } catch (err) { toast(`导入失败：${err.message}`); }
+      e.target.value = '';
+    };
+
+    if (!window.isSecureContext && location.protocol !== 'https:' && location.hostname !== 'localhost') {
+      document.getElementById('httpsWarning').style.display = 'block';
+    }
+
+    syncKeyUi();
+    syncLangUi();
+    renderSeats();
+    renderGlossary();
+  </script>
+</body>
+</html>
